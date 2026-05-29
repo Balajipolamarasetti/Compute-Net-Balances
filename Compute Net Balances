@@ -1,0 +1,79 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <unordered_map>
+#include <algorithm>
+#include <cmath>
+
+using namespace std;
+
+class CashFlowMinimizer {
+public:
+    vector<vector<string>> minimizeCashFlow(vector<vector<string>>& transactions) {
+        // Step 1: Calculate net balance for each person
+        unordered_map<string, long long> netBalances;
+        
+        for (const auto& tx : transactions) {
+            string givers = tx[0];
+            string receivers = tx[1];
+            long long amount = stoll(tx[2]); // Using long long to prevent integer overflow
+            
+            netBalances[givers] -= amount;
+            netBalances[receivers] += amount;
+        }
+        
+        // Separate debtors and creditors
+        // Pairs contain: {balance_amount, person_name}
+        vector<pair<long long, string>> debtors;
+        vector<pair<long long, string>> creditors;
+        
+        for (const auto& const pair : netBalances) {
+            if (pair.second < 0) {
+                debtors.push_back({abs(pair.second), pair.first});
+            } else if (pair.second > 0) {
+                creditors.push_back({pair.second, pair.first});
+            }
+        }
+        
+        vector<vector<string>> result;
+        
+        // Sort in descending order to match largest debtor with largest creditor
+        sort(debtors.rbegin(), debtors.rend());
+        sort(creditors.rbegin(), creditors.rend());
+        
+        size_t dIdx = 0, cIdx = 0;
+        
+        // Step 2: Greedy settlement
+        while (dIdx < debtors.size() && cIdx < creditors.size()) {
+            long long amountOwed = debtors[dIdx].first;
+            long long amountCredited = creditors[cIdx].first;
+            
+            // Determine the maximum transaction amount possible
+            long long settleAmount = min(amountOwed, amountCredited);
+            
+            // Record the transaction: Debtor pays Creditor
+            result.push_back({debtors[dIdx].second, creditors[cIdx].second, to_string(settleAmount)});
+            
+            // Update balances
+            debtors[dIdx].first -= settleAmount;
+            creditors[cIdx].first -= settleAmount;
+            
+            // Move pointers if a person is completely settled
+            if (debtors[dIdx].first == 0) dIdx++;
+            if (creditors[cIdx].first == 0) cIdx++;
+            
+            // If they aren't fully settled, re-sorting ensures we maintain the greedy property.
+            // Note: For massive datasets, a Max-Heap (priority_queue) is alternative,
+            // but for typical transaction networks, sorting/shifting works perfectly.
+            if (dIdx < debtors.size() && debtors[dIdx].first > 0) {
+                // Keep the list sorted if the current element was only partially diminished
+                sort(debtors.begin() + dIdx, debtors.end(), greater<pair<long long, string>>());
+            }
+            if (cIdx < creditors.size() && creditors[cIdx].first > 0) {
+                sort(creditors.begin() + cIdx, creditors.end(), greater<pair<long long, string>>());
+            }
+        }
+        
+        return result;
+    }
+};
